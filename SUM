@@ -1,0 +1,87 @@
+import pygame,random,math
+pygame.init()
+
+W,H=700,500
+win=pygame.display.set_mode((W,H))
+clock=pygame.time.Clock()
+
+hero=pygame.Rect(W//2,H//2,40,40)
+hs,oa,cs=3,0,0
+
+enemies=[{"r":pygame.Rect(random.randint(0,W-40),random.randint(0,H-40),40,40),
+          "vx":random.choice([-2,2]),"vy":random.choice([-2,2])} for _ in range(7)]
+
+bullets=[]
+sd,bs,score=0,6,0
+font=pygame.font.SysFont(None,30)
+
+run=True
+while run:
+    clock.tick(60)
+    for e in pygame.event.get():
+        if e.type==pygame.QUIT:run=False
+
+
+    cs+=0.05
+    hc=(int(150+100*math.sin(cs)),60,int(150+100*math.cos(cs)))
+    n=min(enemies,key=lambda en:math.hypot(hero.centerx-en["r"].centerx,hero.centery-en["r"].centery))
+    ex,ey=n["r"].center; hx,hy=hero.center
+    dx,dy=hx-ex,hy-ey; dist=math.hypot(dx,dy)+.1
+
+    m=60
+    if hero.left<m:hero.x+=hs+3
+    if hero.right>W-m:hero.x-=hs+3
+    if hero.top<m:hero.y+=hs+3
+    if hero.bottom>H-m:hero.y-=hs+3
+
+    px,py=-n["vy"],n["vx"]
+    d=math.hypot(px,py)+.1; px/=d; py/=d
+    if dist<160:
+        hero.x+=int(px*(hs+4)); hero.y+=int(py*(hs+4))
+
+    if dist<120:
+        hero.x+=int((dx/dist)*(hs+3)); hero.y+=int((dy/dist)*(hs+3))
+    elif dist>200:
+        hero.x-=int((dx/dist)*hs); hero.y-=int((dy/dist)*hs)
+
+    oa+=0.09
+    hero.x+=int(math.cos(oa)*3)
+    hero.y+=int(math.sin(oa)*3)
+    hero.clamp_ip(pygame.Rect(0,0,W,H))
+
+   
+    for en in enemies:
+        en["r"].x+=en["vx"]; en["r"].y+=en["vy"]
+        if en["r"].left<=0 or en["r"].right>=W: en["vx"]*=-1
+        if en["r"].top<=0 or en["r"].bottom>=H: en["vy"]*=-1
+        en["c"]=(random.randint(50,255),random.randint(50,255),random.randint(50,255))
+
+   
+    sd-=1
+    if sd<=0 and dist<260:
+        
+        lead=10
+        fx=ex+n["vx"]*lead
+        fy=ey+n["vy"]*lead
+        ang=math.atan2(fy-hy,fx-hx)
+        bullets.append([hx,hy,math.cos(ang)*bs,math.sin(ang)*bs])
+        sd=12  # faster fire rate
+
+    for b in bullets: b[0]+=b[2]; b[1]+=b[3]
+    bullets=[b for b in bullets if 0<b[0]<W and 0<b[1]<H]
+
+    for b in bullets[:]:
+        for en in enemies:
+            if en["r"].collidepoint(b[0],b[1]):
+                score+=1; bullets.remove(b)
+                en["r"].x=random.randint(0,W-40)
+                en["r"].y=random.randint(0,H-40)
+                break
+    win.fill((0,0,20))
+    pygame.draw.rect(win,hc,hero)
+    for en in enemies: pygame.draw.rect(win,en["c"],en["r"])
+    for b in bullets: pygame.draw.circle(win,(255,255,0),(int(b[0]),int(b[1])),5)
+    win.blit(font.render(f"Score: {score}",True,(255,255,255)),(10,10))
+    pygame.display.update()
+
+pygame.quit()
